@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SlotWise — Student Timetable &amp; Study Manager</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">SW</div>
+        <div>
+          <h1>SlotWise</h1>
+          <p class="subtitle">Designed for Students</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-clear-all" class="btn btn-outline" type="button">
+          Clear All Data
+        </button>
+        <button id="btn-refresh" class="btn btn-secondary" type="button">
+          Refresh
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Summary KPI Strip -->
+    <section class="kpi-grid" aria-label="Study Overview">
+      <article class="kpi-card">
+        <span class="kpi-label">Weekly Scheduled</span>
+        <strong id="kpi-weekly-hours" class="kpi-value">0.0 hrs</strong>
+        <span id="kpi-hours-split" class="kpi-meta">0h Lecture · 0h Lab · 0h Self-Study</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Avg Syllabus Progress</span>
+        <strong id="kpi-avg-completion" class="kpi-value">0.0%</strong>
+        <span id="kpi-subject-count" class="kpi-meta">0 active courses</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Pending Deadlines</span>
+        <strong id="kpi-pending-tasks" class="kpi-value">0</strong>
+        <span id="kpi-total-tasks" class="kpi-meta">0 total tasks</span>
+      </article>
+      <article class="kpi-card kpi-card-alert">
+        <span class="kpi-label">Highest-Risk Subject</span>
+        <strong id="kpi-risk-subject" class="kpi-value kpi-value-sm">—</strong>
+        <span id="kpi-risk-meta" class="kpi-meta">No courses added yet</span>
+      </article>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs" role="tablist" aria-label="Workspace Sections">
+      <button class="tab-btn active" data-tab="timetable" role="tab" aria-selected="true" type="button">
+        Weekly Timetable
+      </button>
+      <button class="tab-btn" data-tab="syllabus" role="tab" aria-selected="false" type="button">
+        Syllabus &amp; Subjects
+      </button>
+      <button class="tab-btn" data-tab="tasks" role="tab" aria-selected="false" type="button">
+        Assignments
+      </button>
+      <button class="tab-btn" data-tab="recommender" role="tab" aria-selected="false" type="button">
+        Exam Recommender
+      </button>
+      <button class="tab-btn" data-tab="analytics" role="tab" aria-selected="false" type="button">
+        Study Analytics
+      </button>
+    </nav>
+
+    <!-- TAB 1: TIMETABLE -->
+    <section id="tab-timetable" class="tab-panel active">
+      <div class="panel-grid">
+        <div class="card card-main">
+          <div class="card-header">
+            <div>
+              <h2>Sorted Weekly Timetable</h2>
+              <p class="card-desc">Chronologically sorted Monday–Sunday with real-time clash protection.</p>
+            </div>
+            <span id="timetable-total-badge" class="badge badge-neutral">0 slots</span>
+          </div>
+
+          <div class="day-filters" id="day-filters" role="group" aria-label="Filter by day">
+            <button class="filter-pill active" data-day="all" type="button">All Week</button>
+            <button class="filter-pill" data-day="Monday" type="button">Mon</button>
+            <button class="filter-pill" data-day="Tuesday" type="button">Tue</button>
+            <button class="filter-pill" data-day="Wednesday" type="button">Wed</button>
+            <button class="filter-pill" data-day="Thursday" type="button">Thu</button>
+            <button class="filter-pill" data-day="Friday" type="button">Fri</button>
+            <button class="filter-pill" data-day="Saturday" type="button">Sat</button>
+            <button class="filter-pill" data-day="Sunday" type="button">Sun</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Day</th>
+                  <th>Time</th>
+                  <th>Duration</th>
+                  <th>Subject</th>
+                  <th>Activity</th>
+                  <th class="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="timetable-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <aside class="card card-side">
+          <div class="card-header">
+            <div>
+              <h3>Enter Timetable Slot</h3>
+              <p class="card-desc">Add your own class, lab, or self-study block. Clashes are blocked automatically.</p>
+            </div>
+          </div>
+
+          <div id="slot-error" class="alert-box hidden" role="alert"></div>
+
+          <form id="form-add-slot" class="form-stack">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="slot-id">Slot ID <span class="muted">(optional)</span></label>
+                <input id="slot-id" name="slot_id" type="text" placeholder="Auto-generated if blank" />
+              </div>
+              <div class="form-group">
+                <label for="slot-day">Day</label>
+                <select id="slot-day" name="day" required>
+                  <option value="" disabled selected>Select day</option>
+                  <option value="Monday">Monday</option>
+                  <option value="Tuesday">Tuesday</option>
+                  <option value="Wednesday">Wednesday</option>
+                  <option value="Thursday">Thursday</option>
+                  <option value="Friday">Friday</option>
+                  <option value="Saturday">Saturday</option>
+                  <option value="Sunday">Sunday</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="slot-start">Start Time</label>
+                <input id="slot-start" name="start_time" type="time" required />
+              </div>
+              <div class="form-group">
+                <label for="slot-end">End Time</label>
+                <input id="slot-end" name="end_time" type="time" required />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="slot-subject">Subject Code</label>
+              <input
+                id="slot-subject"
+                name="subject_code"
+                type="text"
+                list="subject-code-options"
+                placeholder="Enter subject code"
+                required
+              />
+              <datalist id="subject-code-options"></datalist>
+            </div>
+
+            <div class="form-group">
+              <label for="slot-activity">Activity Type</label>
+              <select id="slot-activity" name="activity_type" required>
+                <option value="" disabled selected>Select activity type</option>
+                <option value="Lecture">Lecture</option>
+                <option value="Lab">Lab</option>
+                <option value="Self-Study">Self-Study</option>
+              </select>
+            </div>
+
+            <button class="btn btn-primary btn-block" type="submit">Add Slot to Timetable</button>
+          </form>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: SYLLABUS & SUBJECTS -->
+    <section id="tab-syllabus" class="tab-panel">
+      <div class="panel-grid">
+        <div class="card card-main">
+          <div class="card-header">
+            <div>
+              <h2>Courses &amp; Syllabus Progress</h2>
+              <p class="card-desc">Check off completed modules to update your exam priority scores.</p>
+            </div>
+          </div>
+          <div id="subjects-grid" class="subjects-grid"></div>
+        </div>
+
+        <aside class="card card-side">
+          <div class="card-header">
+            <div>
+              <h3>Enter Subject &amp; Syllabus</h3>
+              <p class="card-desc">Enter your course details, exam date, and syllabus units.</p>
+            </div>
+          </div>
+          <div id="subject-error" class="alert-box hidden" role="alert"></div>
+          <form id="form-add-subject" class="form-stack">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="subj-code">Course Code</label>
+                <input id="subj-code" name="code" type="text" placeholder="Enter course code" required />
+              </div>
+              <div class="form-group">
+                <label for="subj-difficulty">Difficulty (1–5)</label>
+                <select id="subj-difficulty" name="difficulty" required>
+                  <option value="" disabled selected>Select rating</option>
+                  <option value="1">1 — Easy</option>
+                  <option value="2">2 — Moderate</option>
+                  <option value="3">3 — Standard</option>
+                  <option value="4">4 — Challenging</option>
+                  <option value="5">5 — Hard</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="subj-name">Subject Name</label>
+              <input id="subj-name" name="name" type="text" placeholder="Enter subject name" required />
+            </div>
+
+            <div class="form-group">
+              <label for="subj-exam">Exam Date</label>
+              <input id="subj-exam" name="exam_date" type="date" required />
+            </div>
+
+            <div class="form-group">
+              <label for="subj-units">Enter Syllabus Units <span class="muted">(one per line)</span></label>
+              <textarea
+                id="subj-units"
+                name="units"
+                rows="4"
+                placeholder="Enter each syllabus unit or module on a new line"
+              ></textarea>
+            </div>
+
+            <button class="btn btn-primary btn-block" type="submit">Save Subject &amp; Syllabus</button>
+          </form>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 3: ASSIGNMENTS -->
+    <section id="tab-tasks" class="tab-panel">
+      <div class="panel-grid">
+        <div class="card card-main">
+          <div class="card-header">
+            <div>
+              <h2>Assignment &amp; Deadline Tracker</h2>
+              <p class="card-desc">Pending tasks appear first, ordered by upcoming due date.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Status</th>
+                  <th>ID</th>
+                  <th>Subject</th>
+                  <th>Assignment / Deadline</th>
+                  <th>Due Date</th>
+                  <th>Countdown</th>
+                  <th class="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="tasks-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <aside class="card card-side">
+          <div class="card-header">
+            <div>
+              <h3>Enter Assignment</h3>
+              <p class="card-desc">Add your assignments, lab submissions, and upcoming deadlines.</p>
+            </div>
+          </div>
+          <div id="task-error" class="alert-box hidden" role="alert"></div>
+          <form id="form-add-task" class="form-stack">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="task-id">Task ID <span class="muted">(optional)</span></label>
+                <input id="task-id" name="task_id" type="text" placeholder="Auto-generated if blank" />
+              </div>
+              <div class="form-group">
+                <label for="task-subject">Subject Code</label>
+                <input
+                  id="task-subject"
+                  name="subject_code"
+                  type="text"
+                  list="subject-code-options"
+                  placeholder="Enter subject code"
+                  required
+                />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="task-title">Assignment Title</label>
+              <input
+                id="task-title"
+                name="title"
+                type="text"
+                placeholder="Enter assignment or deadline title"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="task-due">Due Date</label>
+              <input id="task-due" name="due_date" type="date" required />
+            </div>
+
+            <button class="btn btn-primary btn-block" type="submit">Save Assignment</button>
+          </form>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 4: EXAM RECOMMENDER -->
+    <section id="tab-recommender" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Weighted Exam Study Recommender</h2>
+            <p class="card-desc">
+              Priority = (w1 &times; Difficulty) + (w2 &times; Pending Syllabus %) + (w3 / max(Days Until Exam, 1))
+            </p>
+          </div>
+        </div>
+
+        <form id="form-weights" class="weights-bar">
+          <div class="form-group">
+            <label for="weight-w1">w1 (Difficulty)</label>
+            <input id="weight-w1" type="number" step="0.1" min="0" value="2.0" required />
+          </div>
+          <div class="form-group">
+            <label for="weight-w2">w2 (Pending %)</label>
+            <input id="weight-w2" type="number" step="0.01" min="0" value="0.15" required />
+          </div>
+          <div class="form-group">
+            <label for="weight-w3">w3 (Urgency)</label>
+            <input id="weight-w3" type="number" step="1" min="0" value="50.0" required />
+          </div>
+          <div class="form-group">
+            <label for="weight-hours">Daily Study Budget (hrs)</label>
+            <input id="weight-hours" type="number" step="0.25" min="0.25" value="4.0" required />
+          </div>
+          <div class="weights-actions">
+            <button class="btn btn-primary" type="submit">Recalculate</button>
+            <button id="btn-reset-weights" class="btn btn-outline" type="button">Reset</button>
+          </div>
+        </form>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Subject</th>
+                <th>Difficulty</th>
+                <th>Pending Syllabus</th>
+                <th>Exam Countdown</th>
+                <th>Priority Score</th>
+                <th>Recommended Daily Study</th>
+              </tr>
+            </thead>
+            <tbody id="recommender-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ANALYTICS -->
+    <section id="tab-analytics" class="tab-panel">
+      <div class="analytics-top">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Weekly Time Distribution</h2>
+              <p class="card-desc">Calculated from your timetable using Pandas &amp; NumPy.</p>
+            </div>
+          </div>
+          <div id="activity-bars" class="activity-bars"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Attention Needed</h2>
+              <p class="card-desc">Subject with the highest combined risk and neglect score.</p>
+            </div>
+          </div>
+          <div id="risk-callout" class="risk-callout"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Subject-Wise Hours &amp; Syllabus Breakdown</h2>
+            <p class="card-desc">Weekly scheduled hours split by activity type alongside syllabus progress.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Subject</th>
+                <th>Lecture</th>
+                <th>Lab</th>
+                <th>Self-Study</th>
+                <th>Total / Wk</th>
+                <th>Syllabus Done</th>
+                <th>Risk Score</th>
+              </tr>
+            </thead>
+            <tbody id="analytics-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
